@@ -1,0 +1,529 @@
+-- 00_preparacion.sql · Trabajo UT7 · MariaDB 10.4
+-- Crea tienda_ut7 desde cero con los datos de las prácticas 1 y 2
+DROP DATABASE IF EXISTS tienda_ut7;
+CREATE DATABASE tienda_ut7 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE tienda_ut7;
+CREATE TABLE clientes (
+ id INT PRIMARY KEY,
+ nombre VARCHAR(100) NOT NULL,
+ email VARCHAR(100) UNIQUE,
+ ciudad VARCHAR(50),
+ fecha_alta DATE
+);
+CREATE TABLE productos (
+ id INT PRIMARY KEY,
+ nombre VARCHAR(100) NOT NULL,
+ tipo VARCHAR(50),
+ precio DECIMAL(10,2) NOT NULL CHECK (precio >= 0),
+ stock INT DEFAULT 0
+);
+CREATE TABLE pedidos (
+ id INT PRIMARY KEY,
+ id_cliente INT NOT NULL,
+ fecha DATETIME,
+ total DECIMAL(10,2) CHECK (total >= 0),
+ FOREIGN KEY (id_cliente) REFERENCES clientes(id)
+);
+CREATE TABLE lineas_pedido (
+ id_pedido INT NOT NULL,
+ id_producto INT NOT NULL,
+ cantidad INT NOT NULL CHECK (cantidad > 0),
+ precio_unitario DECIMAL(10,2) NOT NULL,
+ PRIMARY KEY (id_pedido, id_producto),
+ FOREIGN KEY (id_pedido) REFERENCES pedidos(id),
+ FOREIGN KEY (id_producto) REFERENCES productos(id)
+);
+CREATE TABLE valoraciones (
+ id INT PRIMARY KEY,
+ id_cliente INT NOT NULL,
+ id_producto INT NOT NULL,
+ puntuacion TINYINT NOT NULL CHECK (puntuacion BETWEEN 1 AND 5),
+ comentario VARCHAR(200),
+ fecha DATE NOT NULL,
+ FOREIGN KEY (id_cliente) REFERENCES clientes(id),
+ FOREIGN KEY (id_producto) REFERENCES productos(id)
+);
+INSERT INTO clientes VALUES
+ (1, 'Ana García', 'ana@correo.com', 'Madrid', '2025-01-15'),
+ (2, 'Luis Pérez', 'luis@correo.com', 'Madrid', '2025-02-03'),
+ (3, 'Marta Ruiz', 'marta@correo.com', 'Getafe', '2025-03-10'),
+ (4, 'Carlos Díaz', 'carlos@correo.com', 'Alcalá de Henares', '2025-03-22'),
+ (5, 'Ana García', 'ana.garcia@correo.com', 'Móstoles', '2025-05-20');
+INSERT INTO productos VALUES
+ (1, 'Portátil 14 pulgadas', 'Portátiles', 749.00, 12),
+ (2, 'Portátil 16 pulgadas', 'Portátiles', 1099.00, 5),
+ (3, 'Monitor 27 pulgadas', 'Monitores', 229.00, 20),
+ (4, 'Teclado mecánico', 'Periféricos', 89.50, 35),
+ (5, 'Ratón inalámbrico', 'Periféricos', 24.90, 60),
+ (6, 'Disco SSD 1 TB', 'Almacenamiento', 84.00, 25),
+ (7, 'Webcam Full HD', 'Periféricos', 59.90, 15);
+INSERT INTO pedidos VALUES
+ (1, 1, '2025-04-02 10:15:00', 838.50),
+ (2, 1, '2025-05-11 17:40:00', 229.00),
+ (3, 2, '2025-04-18 09:05:00', 1123.90),
+ (4, 3, '2025-05-02 12:30:00', 84.00),
+ (5, 5, '2025-06-01 19:20:00', 1099.00);
+INSERT INTO lineas_pedido VALUES
+ (1, 1, 1, 749.00), (1, 4, 1, 89.50), (2, 3, 1, 229.00),
+ (3, 2, 1, 1099.00), (3, 5, 1, 24.90), (4, 6, 1, 84.00), (5, 2, 1, 1099.00);
+INSERT INTO valoraciones VALUES
+ (1, 1, 1, 5, 'Rápido y ligero', '2025-04-10'),
+ (2, 1, 4, 4, 'Buen tacto', '2025-04-12'),
+ (3, 1, 3, 3, 'Colores algo apagados', '2025-05-20'),
+ (4, 2, 2, 5, 'Perfecto para trabajar', '2025-04-25'),
+ (5, 2, 5, 2, 'Se desconecta a menudo', '2025-04-26'),
+ (6, 3, 6, 4, 'Cumple', '2025-05-08'),
+ (7, 5, 2, 4, 'Muy bueno, pero caro', '2025-06-05');
+-- Tabla grande: 100.000 pedidos de la tienda online (clientes 1 a 5000)
+CREATE TABLE digitos (d TINYINT PRIMARY KEY);
+INSERT INTO digitos VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9);
+CREATE TABLE pedidos_carga (
+ id INT PRIMARY KEY,
+ id_cliente INT NOT NULL,
+ canal VARCHAR(10) NOT NULL,
+ metodo_pago VARCHAR(15) NOT NULL,
+ estado VARCHAR(15) NOT NULL,
+ importe DECIMAL(8,2) NOT NULL,
+ cupon VARCHAR(10),
+ fecha_pedido DATETIME NOT NULL
+);
+INSERT INTO pedidos_carga
+SELECT i,
+ 1 + i % 5000,
+ ELT(1 + i % 3, 'web', 'app', 'tienda'),
+ ELT(1 + FLOOR(i / 3) % 4, 'tarjeta', 'bizum', 'paypal', 'efectivo'),
+ ELT(1 + FLOOR(i / 11) % 5, 'pendiente', 'pagado', 'enviado',
+ 'entregado', 'cancelado'),
+ 5 + (i % 300) * 0.85,
+ CASE WHEN i % 50 = 0 THEN CONCAT('DTO', LPAD(i % 1000, 3, '0')) END,
+ DATE_ADD(DATE_ADD('2024-01-01', INTERVAL (i % 731) DAY),
+ INTERVAL 8 + i % 14 HOUR)
+FROM (
+ SELECT 1 + a.d + 10*b.d + 100*c.d + 1000*e.d + 10000*f.d AS i
+ FROM digitos a CROSS JOIN digitos b CROSS JOIN digitos c
+ CROSS JOIN digitos e CROSS JOIN digitos f
+) AS n;
+ANALYZE TABLE pedidos_carga
+SELECT COUNT(*) FROM pedidos_carga; -- 100000
+VERIFICACIÓN
+SELECT COUNT(*) FROM clientes; -- 5
+SELECT COUNT(*) FROM productos; -- 7
+SELECT COUNT(*) FROM valoraciones; -- 7
+SELECT COUNT(*) FROM pedidos_carga; -- 100000
+SELECT COUNT(cupon) FROM pedidos_carga; -- 2000
+
+-- Nombre: Sheila del Molino Ejercicio: 1 Fecha: 2026-12-25
+USE tienda_ut7;
+
+CREATE OR REPLACE VIEW v_ventas_por_tipo AS
+SELECT
+    pr.tipo,
+    COUNT(DISTINCT pr.id) AS num_productos,
+    COALESCE(SUM(lp.cantidad), 0) AS unidades,
+    COALESCE(SUM(lp.cantidad * lp.precio_unitario), 0.00) AS importe
+FROM productos pr
+LEFT JOIN lineas_pedido lp ON lp.id_producto = pr.id
+GROUP BY pr.tipo;
+
+SELECT * FROM v_ventas_por_tipo ORDER BY importe DESC;
+
+SELECT pr.id, pr.nombre, pr.tipo
+FROM productos pr
+LEFT JOIN lineas_pedido lp ON lp.id_producto = pr.id
+WHERE lp.id_producto IS NULL;
+
+-- Versión directa (NO usar; deja comentada porque duplica filas y da el gasto inflado):
+-- SELECT c.id, c.nombre, COUNT(p.id) AS pedidos, COALESCE(SUM(p.total), 0) AS gasto,
+--        COUNT(v.id) AS num_val, ROUND(AVG(v.puntuacion), 2) AS media
+-- FROM clientes c
+-- LEFT JOIN pedidos p ON p.id_cliente = c.id
+-- LEFT JOIN valoraciones v ON v.id_cliente = c.id
+-- GROUP BY c.id, c.nombre;
+
+CREATE OR REPLACE VIEW v_ficha_cliente AS
+SELECT
+    c.id,
+    c.nombre,
+    COALESCE(p_agg.num_pedidos, 0) AS num_pedidos,
+    COALESCE(p_agg.gasto_total, 0.00) AS gasto_total,
+    COALESCE(v_agg.num_valoraciones, 0) AS num_valoraciones,
+    v_agg.nota_media
+FROM clientes c
+LEFT JOIN (
+    SELECT id_cliente, COUNT(*) AS num_pedidos, SUM(total) AS gasto_total
+    FROM pedidos
+    GROUP BY id_cliente
+) p_agg ON p_agg.id_cliente = c.id
+LEFT JOIN (
+    SELECT id_cliente, COUNT(*) AS num_valoraciones, ROUND(AVG(puntuacion), 2) AS nota_media
+    FROM valoraciones
+    GROUP BY id_cliente
+) v_agg ON v_agg.id_cliente = c.id;
+
+-- Respuestas E1:
+-- 1) ¿Por qué la versión directa infla el gasto de Ana García y cuánto da?
+--    Al unir pedidos y valoraciones a la vez sin agrupar antes, se multiplican las filas
+--    (2 pedidos x 3 valoraciones = 6 combinaciones para Ana García 1), así que SUM(p.total)
+--    suma repetido el importe de sus pedidos (en vez de 1067.50 € sale inflado, p. ej. 3202.50 €).
+-- 2) ¿Por qué en A el importe sin ventas es 0,00 y en B la nota media sin valoraciones es NULL?
+--    En ventas, 0,00 € significa que no hubo ingresos (dato conocido). En valoraciones, si no hay
+--    notas no existe media real: poner 0 falsearía el promedio como si hubiera suspensos.
+
+-- Nombre: Sheila del Molino Ejercicio: 2 Fecha: 2026-12-25
+USE tienda_ut7;
+
+CREATE OR REPLACE VIEW v_reposicion AS
+SELECT id, nombre, tipo, stock
+FROM productos
+WHERE stock < 20;
+
+DROP USER IF EXISTS 'almacen'@'localhost';
+CREATE USER 'almacen'@'localhost' IDENTIFIED BY 'AlmacenPrueba_2026!';
+GRANT SELECT ON tienda_ut7.v_reposicion TO 'almacen'@'localhost';
+GRANT UPDATE (stock) ON tienda_ut7.v_reposicion TO 'almacen'@'localhost';
+FLUSH PRIVILEGES;
+
+-- Pruebas como almacen (anotar salidas en capturas):
+SELECT * FROM v_reposicion; -> ve 3 productos.
+UPDATE v_reposicion SET stock = 25 WHERE id = 2; -- > funciona sin CHECK OPTION y desaparece de la vista.
+UPDATE v_reposicion SET precio = 999 WHERE id = 2; -- >  error de columna desconocida/sin permiso.
+SELECT * FROM productos; -- -> error 1142 (SELECT command denied).
+
+-- Como root con WITH CHECK OPTION:
+CREATE OR REPLACE VIEW v_reposicion AS
+SELECT id, nombre, tipo, stock
+FROM productos
+WHERE stock < 20
+WITH CHECK OPTION;
+
+UPDATE productos SET stock = 5 WHERE id = 2;
+-- Como almacen, repetir 
+UPDATE v_reposicion SET stock = 25 WHERE id = 2; -- > error 1369.
+
+-- Limpieza final:
+UPDATE productos SET stock = 5 WHERE id = 2;
+DROP USER IF EXISTS 'almacen'@'localhost';
+FLUSH PRIVILEGES;
+
+-- Respuesta E2:
+-- ¿Con o sin WITH CHECK OPTION? Mejor CON WITH CHECK OPTION si queremos evitar que
+-- el operario suba el stock por encima de 20 y "pierda" el producto de la pantalla de reposición
+-- sin querer; sin ella solo sirve si el flujo normal es sacar el artículo de la cola al reponerlo.
+
+-- Nombre: Sheila  del Molino Ejercicio: 3  Fecha: 2026-12-25
+USE tienda_ut7;
+
+-- EXPLAIN antes de crear índices (Q1 a Q5)
+EXPLAIN SELECT id, fecha_pedido, importe, estado FROM pedidos_carga WHERE id_cliente = 1234 ORDER BY fecha_pedido DESC;
+EXPLAIN SELECT id, id_cliente, importe FROM pedidos_carga WHERE cupon = 'DTO500';
+EXPLAIN SELECT id, importe FROM pedidos_carga WHERE id_cliente = 1234 AND estado = 'pagado';
+EXPLAIN SELECT DATE(fecha_pedido) AS dia, SUM(importe) AS total FROM pedidos_carga WHERE fecha_pedido >= '2025-12-01' AND fecha_pedido < '2026-01-01' GROUP BY DATE(fecha_pedido);
+EXPLAIN SELECT COUNT(*) FROM pedidos_carga WHERE canal = 'app' AND metodo_pago = 'bizum';
+
+-- Selectividad aproximada (distintos / 100000)
+SELECT
+    COUNT(DISTINCT id_cliente)/COUNT(*) AS sel_cliente,
+    COUNT(DISTINCT cupon)/COUNT(*) AS sel_cupon,
+    COUNT(DISTINCT canal)/COUNT(*) AS sel_canal,
+    COUNT(DISTINCT metodo_pago)/COUNT(*) AS sel_pago,
+    COUNT(DISTINCT estado)/COUNT(*) AS sel_estado
+FROM pedidos_carga;
+
+-- Conjunto mínimo (3 índices <= 4):
+CREATE INDEX idx_pedidos_cliente_fecha_estado ON pedidos_carga (id_cliente, fecha_pedido DESC, estado);
+CREATE INDEX idx_pedidos_cupon ON pedidos_carga (cupon);
+CREATE INDEX idx_pedidos_fecha ON pedidos_carga (fecha_pedido);
+
+SHOW INDEX FROM pedidos_carga;
+
+-- EXPLAIN después (copia tus type, key, rows y Extra)
+EXPLAIN SELECT id, fecha_pedido, importe, estado FROM pedidos_carga WHERE id_cliente = 1234 ORDER BY fecha_pedido DESC;
+EXPLAIN SELECT id, id_cliente, importe FROM pedidos_carga WHERE cupon = 'DTO500';
+EXPLAIN SELECT id, importe FROM pedidos_carga WHERE id_cliente = 1234 AND estado = 'pagado';
+EXPLAIN SELECT DATE(fecha_pedido) AS dia, SUM(importe) AS total FROM pedidos_carga WHERE fecha_pedido >= '2025-12-01' AND fecha_pedido < '2026-01-01' GROUP BY DATE(fecha_pedido);
+EXPLAIN SELECT COUNT(*) FROM pedidos_carga WHERE canal = 'app' AND metodo_pago = 'bizum';
+
+SELECT data_length / 1024 / 1024 AS datos_MB, index_length / 1024 / 1024 AS indices_MB
+FROM information_schema.TABLES
+WHERE table_schema = 'tienda_ut7' AND table_name = 'pedidos_carga';
+
+-- Respuestas E3:
+-- - idx_pedidos_cliente_fecha_estado: sirve para Q1 (filtra cliente y ordena por fecha) y Q3 por prefijo izquierdo.
+-- - idx_pedidos_cupon: acelera Q2 porque casi todo es NULL y los cupones concretos son pocos.
+-- - idx_pedidos_fecha: ayuda a acotar el rango de Q4.
+-- - Q5 no lleva índice propio: canal y metodo_pago repiten mucho y no compensa el coste en INSERT.
+-- - Coste de escrituras: más índices significan más MB y más trabajo al insertar cada pedido nuevo.
+
+-- Nombre: Sheila del Molino Ejercicio: 4  Fecha: 2026-12-25
+USE tienda_ut7;
+
+-- ==========================================================
+-- C1. Pedidos del 15 de marzo de 2025 (debe devolver 137 filas)
+-- ==========================================================
+SELECT id, importe
+FROM pedidos_carga
+WHERE DATE(fecha_pedido) = '2025-03-15';
+
+EXPLAIN
+SELECT id, importe
+FROM pedidos_carga
+WHERE DATE(fecha_pedido) = '2025-03-15';
+
+ANALYZE
+SELECT id, importe
+FROM pedidos_carga
+WHERE DATE(fecha_pedido) = '2025-03-15';
+
+-- Versión optimizada (rango de fechas en vez de DATE())
+SELECT id, importe
+FROM pedidos_carga
+WHERE fecha_pedido >= '2025-03-15 00:00:00'
+  AND fecha_pedido <  '2025-03-16 00:00:00';
+
+EXPLAIN
+SELECT id, importe
+FROM pedidos_carga
+WHERE fecha_pedido >= '2025-03-15 00:00:00'
+  AND fecha_pedido <  '2025-03-16 00:00:00';
+
+ANALYZE
+SELECT id, importe
+FROM pedidos_carga
+WHERE fecha_pedido >= '2025-03-15 00:00:00'
+  AND fecha_pedido <  '2025-03-16 00:00:00';
+
+
+-- ==========================================================
+-- C2. Pedidos con el cupón DTO500 (debe devolver 100 filas)
+-- ==========================================================
+SELECT id, importe
+FROM pedidos_carga
+WHERE COALESCE(cupon, '') = 'DTO500';
+
+EXPLAIN
+SELECT id, importe
+FROM pedidos_carga
+WHERE COALESCE(cupon, '') = 'DTO500';
+
+ANALYZE
+SELECT id, importe
+FROM pedidos_carga
+WHERE COALESCE(cupon, '') = 'DTO500';
+
+-- Versión optimizada (sin COALESCE)
+SELECT id, importe
+FROM pedidos_carga
+WHERE cupon = 'DTO500';
+
+EXPLAIN
+SELECT id, importe
+FROM pedidos_carga
+WHERE cupon = 'DTO500';
+
+ANALYZE
+SELECT id, importe
+FROM pedidos_carga
+WHERE cupon = 'DTO500';
+
+
+-- ==========================================================
+-- C3. Fechas de todos los pedidos del cliente 1234
+-- ==========================================================
+SELECT *
+FROM pedidos_carga
+WHERE id_cliente = 1234;
+
+EXPLAIN
+SELECT *
+FROM pedidos_carga
+WHERE id_cliente = 1234;
+
+ANALYZE
+SELECT *
+FROM pedidos_carga
+WHERE id_cliente = 1234;
+
+-- Versión optimizada (solo columnas del índice -> Using index)
+SELECT id_cliente, fecha_pedido
+FROM pedidos_carga
+WHERE id_cliente = 1234;
+
+EXPLAIN
+SELECT id_cliente, fecha_pedido
+FROM pedidos_carga
+WHERE id_cliente = 1234;
+
+ANALYZE
+SELECT id_cliente, fecha_pedido
+FROM pedidos_carga
+WHERE id_cliente = 1234;
+
+
+-- ==========================================================
+-- C4. Pedidos por encima de la media de su cliente (1 a 50)
+-- ==========================================================
+SELECT p.id, p.id_cliente, p.importe
+FROM pedidos_carga p
+WHERE p.id_cliente BETWEEN 1 AND 50
+  AND p.importe > (
+      SELECT AVG(p2.importe)
+      FROM pedidos_carga p2
+      WHERE p2.id_cliente = p.id_cliente
+  );
+
+EXPLAIN
+SELECT p.id, p.id_cliente, p.importe
+FROM pedidos_carga p
+WHERE p.id_cliente BETWEEN 1 AND 50
+  AND p.importe > (
+      SELECT AVG(p2.importe)
+      FROM pedidos_carga p2
+      WHERE p2.id_cliente = p.id_cliente
+  );
+
+ANALYZE
+SELECT p.id, p.id_cliente, p.importe
+FROM pedidos_carga p
+WHERE p.id_cliente BETWEEN 1 AND 50
+  AND p.importe > (
+      SELECT AVG(p2.importe)
+      FROM pedidos_carga p2
+      WHERE p2.id_cliente = p.id_cliente
+  );
+
+-- Versión optimizada (tabla derivada + JOIN)
+SELECT p.id, p.id_cliente, p.importe
+FROM pedidos_carga p
+JOIN (
+    SELECT id_cliente, AVG(importe) AS media_cliente
+    FROM pedidos_carga
+    WHERE id_cliente BETWEEN 1 AND 50
+    GROUP BY id_cliente
+) m ON m.id_cliente = p.id_cliente
+WHERE p.id_cliente BETWEEN 1 AND 50
+  AND p.importe > m.media_cliente;
+
+EXPLAIN
+SELECT p.id, p.id_cliente, p.importe
+FROM pedidos_carga p
+JOIN (
+    SELECT id_cliente, AVG(importe) AS media_cliente
+    FROM pedidos_carga
+    WHERE id_cliente BETWEEN 1 AND 50
+    GROUP BY id_cliente
+) m ON m.id_cliente = p.id_cliente
+WHERE p.id_cliente BETWEEN 1 AND 50
+  AND p.importe > m.media_cliente;
+
+ANALYZE
+SELECT p.id, p.id_cliente, p.importe
+FROM pedidos_carga p
+JOIN (
+    SELECT id_cliente, AVG(importe) AS media_cliente
+    FROM pedidos_carga
+    WHERE id_cliente BETWEEN 1 AND 50
+    GROUP BY id_cliente
+) m ON m.id_cliente = p.id_cliente
+WHERE p.id_cliente BETWEEN 1 AND 50
+  AND p.importe > m.media_cliente;
+
+
+-- ==========================================================
+-- RESPUESTAS E4 
+-- ==========================================================
+-- C1 (137 filas):
+--   Usar DATE(fecha_pedido) impedía usar el índice de fecha y obligaba a recorrer la tabla.
+--   Al cambiarlo por un rango (>= '2025-03-15 00:00:00' AND < '2025-03-16 00:00:00'),
+--   MariaDB puede usar el índice idx_pedidos_fecha (type = range).
+--
+-- C2 (100 filas):
+--   COALESCE(cupon, '') impedía usar el índice idx_pedidos_cupon.
+--   Como un NULL nunca es igual a 'DTO500' (en COALESCE lo convertía a '' que tampoco
+--   es 'DTO500'), escribir simplemente cupon = 'DTO500' devuelve las mismas 100 filas
+--   y sí aprovecha el índice (type = ref).
+--
+-- C3 (20 filas):
+--   SELECT * obligaba a ir a la tabla a leer todas las columnas aunque no hicieran falta.
+--   Como la app solo usa id_cliente y fecha_pedido, y ambas están en el índice compuesto
+--   del ejercicio 3, MariaDB lo resuelve solo con el índice (Extra = Using index).
+--
+-- C4 (mismas filas que la original):
+--   La subconsulta correlacionada original vuelve a calcular el AVG por cada pedido que
+--   evalúa (muchas veces más trabajo). Con la tabla derivada + JOIN, la media se calcula
+--   una sola vez por cliente (50 grupos en total), reduciendo drásticamente las lecturas
+--   reales (r_rows) de la subconsulta.
+
+-- Nombre: Sheila del Molino Ejercicio: 5 Fecha: 2026-12-25
+USE tienda_ut7;
+
+CREATE TABLE pedidos_historico (
+    id INT NOT NULL,
+    id_cliente INT NOT NULL,
+    canal VARCHAR(10) NOT NULL,
+    metodo_pago VARCHAR(15) NOT NULL,
+    estado VARCHAR(15) NOT NULL,
+    importe DECIMAL(8,2) NOT NULL,
+    cupon VARCHAR(10),
+    fecha_pedido DATETIME NOT NULL,
+    PRIMARY KEY (id, fecha_pedido)
+)
+PARTITION BY RANGE COLUMNS (fecha_pedido) (
+    PARTITION p2024t1 VALUES LESS THAN ('2024-04-01'),
+    PARTITION p2024t2 VALUES LESS THAN ('2024-07-01'),
+    PARTITION p2024t3 VALUES LESS THAN ('2024-10-01'),
+    PARTITION p2024t4 VALUES LESS THAN ('2025-01-01'),
+    PARTITION p2025t1 VALUES LESS THAN ('2025-04-01'),
+    PARTITION p2025t2 VALUES LESS THAN ('2025-07-01'),
+    PARTITION p2025t3 VALUES LESS THAN ('2025-10-01'),
+    PARTITION p2025t4 VALUES LESS THAN ('2026-01-01'),
+    PARTITION pmax VALUES LESS THAN MAXVALUE
+);
+
+INSERT INTO pedidos_historico SELECT * FROM pedidos_carga;
+
+SELECT PARTITION_NAME, TABLE_ROWS
+FROM information_schema.PARTITIONS
+WHERE TABLE_SCHEMA = 'tienda_ut7' AND TABLE_NAME = 'pedidos_historico';
+
+EXPLAIN PARTITIONS SELECT SUM(importe) FROM pedidos_historico WHERE fecha_pedido >= '2025-12-01' AND fecha_pedido < '2026-01-01';
+EXPLAIN PARTITIONS SELECT SUM(importe) FROM pedidos_historico WHERE fecha_pedido >= '2024-04-01' AND fecha_pedido < '2024-10-01';
+EXPLAIN PARTITIONS SELECT * FROM pedidos_historico WHERE id_cliente = 1234;
+
+ALTER TABLE pedidos_historico REORGANIZE PARTITION pmax INTO (
+    PARTITION p2026t1 VALUES LESS THAN ('2026-04-01'),
+    PARTITION pmax VALUES LESS THAN MAXVALUE
+);
+
+CREATE TABLE pedidos_archivo LIKE pedidos_carga;
+INSERT INTO pedidos_archivo SELECT * FROM pedidos_historico PARTITION (p2024t1);
+ALTER TABLE pedidos_historico DROP PARTITION p2024t1;
+
+CREATE TABLE resumen_mensual (
+    anyo INT NOT NULL,
+    mes TINYINT NOT NULL,
+    canal VARCHAR(10) NOT NULL,
+    num_pedidos INT NOT NULL,
+    importe_total DECIMAL(12,2) NOT NULL,
+    fecha_actualizacion DATETIME NOT NULL,
+    PRIMARY KEY (anyo, mes, canal)
+);
+
+INSERT INTO resumen_mensual
+SELECT YEAR(fecha_pedido), MONTH(fecha_pedido), canal, COUNT(*), SUM(importe), NOW()
+FROM pedidos_carga
+WHERE estado <> 'cancelado'
+GROUP BY YEAR(fecha_pedido), MONTH(fecha_pedido), canal;
+
+-- Refresco repetible:
+TRUNCATE TABLE resumen_mensual;
+INSERT INTO resumen_mensual
+SELECT YEAR(fecha_pedido), MONTH(fecha_pedido), canal, COUNT(*), SUM(importe), NOW()
+FROM pedidos_carga
+WHERE estado <> 'cancelado'
+GROUP BY YEAR(fecha_pedido), MONTH(fecha_pedido), canal;
+
+ANALYZE SELECT canal, SUM(importe_total) FROM resumen_mensual WHERE anyo = 2025 GROUP BY canal;
+
+-- Respuestas E5:
+-- - DROP PARTITION es mejor que DELETE porque quita el bloque de golpe sin generar tanto undo/fragmentación.
+-- - Con resumen_mensual ganas velocidad instantánea; pierdes el dato al segundo si no refrescas.
